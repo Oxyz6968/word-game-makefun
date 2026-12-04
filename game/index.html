@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ransom Note — the word game of spelling under scarcity</title>
+<style>
+  /* RANSOM NOTE: a desk at night, a sheet of note paper, and a tray of letters cut from
+     magazines. Everything on the page is drawn with these styles and the tile looks in
+     src/letters.js — no image, font or script is ever fetched. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 50% 30%, #33303c 0%, #1b1a21 62%, #121116 100%);
+    font-family: Verdana, Geneva, sans-serif;
+    color: #26221a;
+    padding: 20px 14px 30px;
+  }
+  #app { max-width: 1160px; margin: 0 auto; }
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---- the note paper ---- */
+  .paper {
+    background: linear-gradient(175deg, #faf4e0 0%, #f4ecd2 70%, #eee2c2 100%);
+    border-radius: 4px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.5);
+    padding: 26px 34px 30px;
+    position: relative;
+  }
+  .paper::before { /* the red margin line of a torn notebook sheet */
+    content: ""; position: absolute; top: 0; bottom: 0; left: 18px; width: 2px;
+    background: rgba(179, 32, 44, 0.25);
+  }
+
+  /* ---- cut-out letter tiles ---- */
+  .tile {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: relative; user-select: none; border-radius: 3px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    font-weight: bold; line-height: 1; padding: 0.14em 0.3em 0.2em;
+  }
+  .tile .val { position: absolute; right: 3px; bottom: 1px; font-size: 10px; font-weight: bold; opacity: 0.7; }
+  .tile--title { font-size: 58px; margin: 0 3px; }
+  .tile--slot { font-size: 34px; width: 58px; height: 66px; }
+  .tile--tray { font-size: 27px; width: 47px; height: 54px; cursor: pointer; transition: transform 0.08s ease; }
+  .tile--tray:hover { transform: translateY(-4px) !important; z-index: 2; }
+  .tile--mini { font-size: 19px; padding: 0.2em 0.34em 0.26em; margin: 0 2px; }
+  .tile--spent { filter: grayscale(1) brightness(0.55); opacity: 0.5; cursor: default; }
+  .tile--away { visibility: hidden; }
+
+  /* ---- start screen ---- */
+  .title-row { text-align: center; margin: 4px 0 2px; }
+  .tagline { text-align: center; font-family: "Courier New", monospace; font-size: 20px; margin: 10px 0 4px; color: #4c4433; }
+  .howto { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin: 20px 0 6px; }
+  .howto section { background: rgba(255, 255, 255, 0.45); border: 1.5px dashed #9a8c66; border-radius: 4px; padding: 12px 16px 14px; }
+  .howto h2 { margin: 0 0 8px; font-size: 19px; letter-spacing: 1px; color: #8c1d28; font-family: "Arial Black", Gadget, sans-serif; }
+  .howto p { margin: 0; font-size: 16.5px; line-height: 1.5; }
+  .howto b { color: #8c1d28; }
+  .demo-strip { text-align: center; margin: 16px 0 4px; font-family: "Courier New", monospace; font-size: 16px; color: #4c4433; }
+  .demo-strip .arrow { font-size: 22px; margin: 0 10px; color: #8c1d28; font-weight: bold; }
+
+  /* ---- buttons ---- */
+  .btn-row { text-align: center; margin-top: 20px; }
+  .btn {
+    font-family: "Arial Black", Gadget, sans-serif; font-size: 19px; letter-spacing: 1px;
+    background: #b3202c; color: #fff7e8; border: none; border-radius: 4px;
+    padding: 13px 30px; cursor: pointer; box-shadow: 0 4px 0 #6e1423, 0 8px 16px rgba(0,0,0,0.35);
+  }
+  .btn:hover { background: #c92a37; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #6e1423; }
+  .btn--quiet { background: #454b58; box-shadow: 0 4px 0 #23262e, 0 8px 16px rgba(0,0,0,0.3); font-size: 15px; padding: 11px 20px; }
+  .btn--quiet:hover { background: #596273; }
+  .keys { font-family: "Courier New", monospace; font-size: 14.5px; color: #6d6248; text-align: center; margin-top: 12px; }
+
+  /* ---- heads-up strip over the paper ---- */
+  .hud {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 20px;
+    color: #f3ead2; font-family: "Courier New", monospace; font-weight: bold;
+    font-size: 19px; letter-spacing: 1px; padding: 0 6px 12px;
+  }
+  .hud .gold { color: #ffd94d; }
+  .hud .red { color: #ff8a94; }
+
+  /* ---- a note in progress ---- */
+  .note-no { font-family: "Courier New", monospace; font-size: 15px; letter-spacing: 2px; color: #8c1d28; margin: 0 0 6px; }
+  .clue { font-family: "Courier New", monospace; font-size: 25px; line-height: 1.4; margin: 0 0 16px; }
+  .clue .blank { color: #b3202c; font-weight: bold; }
+  .could-say { font-size: 15px; letter-spacing: 1.5px; color: #6d6248; margin: 0 0 8px; font-weight: bold; }
+  .options { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .option {
+    border: 2.5px dashed #9a8c66; border-radius: 6px; padding: 10px 14px 12px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.35); min-width: 230px;
+  }
+  .option:hover { border-color: #b3202c; }
+  .option--picked { border: 3px solid #b3202c; background: #fff6da; box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
+  .option--blocked { opacity: 0.55; cursor: not-allowed; }
+  .option .pts { font-family: "Courier New", monospace; font-weight: bold; font-size: 17px; color: #8c1d28; margin-left: 8px; }
+  .option .missing { display: block; font-size: 13.5px; color: #8c1d28; margin-top: 6px; font-family: "Courier New", monospace; }
+  .option .pick-hint { display: block; font-size: 13.5px; color: #6d6248; margin-top: 6px; font-family: "Courier New", monospace; }
+
+  .slots { display: flex; gap: 10px; align-items: flex-end; min-height: 74px; margin: 4px 0 6px; }
+  .slot {
+    width: 58px; height: 66px; border-bottom: 5px solid #3a3527; border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.05); cursor: pointer;
+  }
+  .slot--empty::after { content: "·"; color: #b3a67f; font-size: 26px; }
+  .feedback { min-height: 30px; font-size: 18px; font-weight: bold; margin: 8px 0 2px; color: #4c4433; }
+  .feedback--good { color: #256b1e; }
+  .feedback--bad { color: #b3202c; }
+  .shake { animation: shake 0.4s ease; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+
+  /* ---- the tray ---- */
+  .tray-label { font-size: 15px; letter-spacing: 1.5px; font-weight: bold; color: #6d6248; margin: 16px 0 8px; }
+  .tray-label .warn { color: #b3202c; }
+  .tray { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .stamp {
+    position: absolute; top: 84px; right: 36px; transform: rotate(-11deg);
+    border: 5px solid #b3202c; color: #b3202c; border-radius: 6px;
+    font-family: "Arial Black", Gadget, sans-serif; font-size: 33px; letter-spacing: 2px;
+    padding: 8px 18px; background: rgba(250, 244, 224, 0.88); pointer-events: none;
+  }
+
+  /* ---- end screens ---- */
+  .end-title { text-align: center; margin: 6px 0 4px; }
+  .end-words { text-align: center; font-family: "Courier New", monospace; font-size: 21px; margin: 12px 0 4px; }
+  .score-table { margin: 18px auto 4px; max-width: 520px; font-size: 19px; }
+  .score-table .row { display: flex; justify-content: space-between; padding: 7px 4px; border-bottom: 1.5px dashed #9a8c66; }
+  .score-table .row.total { border-bottom: none; border-top: 3px solid #3a3527; font-weight: bold; font-size: 23px; color: #8c1d28; }
+  .lost-why { text-align: center; font-size: 18.5px; line-height: 1.55; max-width: 640px; margin: 12px auto 0; }
+</style>
+</head>
+<body>
+<main id="app" aria-label="Ransom Note: spell each note's word from a shared tray of single-use cut-out letters"></main>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
