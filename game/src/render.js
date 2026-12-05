@@ -4,10 +4,11 @@
 // its point value printed in the corner, spent tiles greyed where they lie in the tray.
 
 import { tileStyle, wordValue, TILE_LOOKS } from './letters.js';
-import { NOTES } from './notes.js';
+import { NOTES, TRAY_SIZE } from './notes.js';
 import {
   PHASE_START, PHASE_PLAY, PHASE_DELIVERED, PHASE_WON, PHASE_LOST,
   currentNote, chosenWord, canSpell, missingLetters, lettersLeft, finalScore,
+  getawayBonusAtStake, lettersLaterNotesNeed,
 } from './game.js';
 
 /** A small element with a class and, when given, plain text. */
@@ -84,6 +85,9 @@ function hudEl(state) {
   const left = el('span');
   left.append('LETTERS LEFT ', el('span', lettersLeft(state) <= 8 ? 'red' : 'gold', String(lettersLeft(state))));
   hud.append(left);
+  const bonus = el('span');
+  bonus.append('GETAWAY BONUS ', el('span', 'gold', `+${getawayBonusAtStake(state)}`));
+  hud.append(bonus);
   return hud;
 }
 
@@ -112,7 +116,7 @@ function startScreen() {
   const spent = wordTiles('BANK', 'tile--mini');
   spent.querySelectorAll('.tile').forEach((tile) => tile.classList.add('tile--spent'));
   demo.append(spent);
-  demo.append(el('div', '', '…and those four letters are gone for the rest of the game.'));
+  demo.append(el('div', 'demo-note', '…and those four letters are gone for the rest of the game.'));
   paper.append(demo);
 
   const row = el('div', 'btn-row');
@@ -150,6 +154,27 @@ function optionEl(state, note, index) {
   return chip;
 }
 
+/**
+ * The call, spelled out under the two options while the note is still open: what the
+ * dearer word pays over the cheaper one, the letters that price is paid in, and which
+ * of those letters the later notes will beg for. The game's whole decision, readable
+ * in one glance — no hidden mechanics.
+ */
+function calloutEl(state) {
+  const [first, second] = currentNote(state).options;
+  const dearer = wordValue(first) >= wordValue(second) ? first : second;
+  const cheaper = dearer === first ? second : first;
+  const extra = wordValue(dearer) - wordValue(cheaper);
+  const begged = lettersLaterNotesNeed(state, dearer);
+  const beggedLine = begged.length > 0
+    ? ` — and <b>${begged.join(', ')}</b> ${begged.length === 1 ? 'is a letter' : 'are letters'} the later notes will beg for`
+    : '';
+  return rich('p', 'callout',
+    `⚖ <b>THE CALL</b> — <b>${dearer}</b> pays <b>${wordValue(dearer)} PTS</b>, ${cheaper} pays ${wordValue(cheaper)}. `
+    + `The extra ${extra} ${extra === 1 ? 'point is' : 'points are'} paid in letters: ${dearer} eats <b>${[...dearer].join('·')}</b>${beggedLine}. `
+    + 'Spent letters never come back.');
+}
+
 /** The slots the picked word is pasted into: filled tiles and empty underlines. */
 function slotsEl(state) {
   const wrap = el('div', 'slots');
@@ -183,6 +208,19 @@ function trayEl(state) {
   const label = el('p', 'tray-label');
   label.append('YOUR TRAY — ONE TRAY FOR ALL FIVE NOTES · ', el('span', 'warn', 'EVERY LETTER IS SINGLE-USE'));
   wrap.append(label);
+  const meter = el('div', 'meter');
+  const track = el('div', 'meter-track');
+  const fill = el('div', 'meter-fill');
+  fill.style.width = `${Math.round((lettersLeft(state) / TRAY_SIZE) * 100)}%`;
+  track.append(fill);
+  meter.append(track);
+  const caption = el('p', 'meter-cap');
+  caption.append(
+    `GETAWAY METER — ${lettersLeft(state)} OF ${TRAY_SIZE} LETTERS STILL UNSPENT · `,
+    el('span', 'gold', `EVERY LETTER LEFT AT THE END PAYS +2 (WORTH +${getawayBonusAtStake(state)} NOW)`),
+  );
+  meter.append(caption);
+  wrap.append(meter);
   const tray = el('div', 'tray');
   for (const tile of state.tiles) {
     const node = tileEl(tile, 'tile--tray');
@@ -215,6 +253,7 @@ function playScreen(state) {
   const options = el('div', 'options');
   note.options.forEach((_, index) => options.append(optionEl(state, note, index)));
   paper.append(options);
+  if (state.phase === PHASE_PLAY) paper.append(calloutEl(state));
   paper.append(slotsEl(state));
   paper.append(el('p', `feedback${state.messageKind ? ` feedback--${state.messageKind}` : ''}`, state.message));
   const row = el('div', 'btn-row');
@@ -240,12 +279,14 @@ function playScreen(state) {
 /** The getaway screen: every note out, the score counted line by line. */
 function wonScreen(state) {
   const paper = el('div', 'paper');
-  paper.append(titleTiles('CLEAN GETAWAY', '42px'));
+  paper.append(titleTiles('CLEAN GETAWAY', '48px'));
   paper.append(el('p', 'end-words', 'All five notes delivered — and the tray never saw you coming.'));
   const table = el('div', 'score-table');
   for (const word of state.deliveredWords) {
     const row = el('div', 'row');
-    row.append(el('span', '', `Note delivered: ${word}`), el('span', '', `+${wordValue(word)}`));
+    const label = el('span', 'row-word');
+    label.append(wordTiles(word, 'tile--mini'), document.createTextNode(' delivered'));
+    row.append(label, el('span', '', `+${wordValue(word)}`));
     table.append(row);
   }
   const leftRow = el('div', 'row');
@@ -269,7 +310,7 @@ function wonScreen(state) {
 /** The cold-trail screen: which note could no longer be spelled, and what it died wanting. */
 function lostScreen(state) {
   const paper = el('div', 'paper');
-  paper.append(titleTiles('CAUGHT!', '46px'));
+  paper.append(titleTiles('CAUGHT!', '52px'));
   paper.append(el('p', 'end-words', 'THE TRAIL WENT COLD'));
   const lost = state.lostNote;
   if (lost !== null) {

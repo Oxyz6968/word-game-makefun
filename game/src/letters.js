@@ -65,6 +65,8 @@ export const TILE_LOOKS = [
   { font: "'Trebuchet MS', 'Liberation Sans', sans-serif", paper: '#2e5e8c', ink: '#ffffff', bold: true, italic: false },
   { font: "'Lucida Console', Monaco, monospace", paper: '#f3d9a4', ink: '#4a2f10', bold: true, italic: false },
   { font: "Georgia, 'Times New Roman', serif", paper: '#e3dcf7', ink: '#3d2b63', bold: false, italic: false },
+  { font: "'Arial Black', 'Liberation Sans', sans-serif", paper: '#ff5da2', ink: '#2b0a1a', bold: true, italic: false },
+  { font: "Impact, 'Arial Narrow Bold', sans-serif", paper: '#141414', ink: '#ffd94d', bold: false, italic: false },
 ];
 
 /** The inline style of one tile: its look, a tilt of a few degrees, a touch of size jitter. */

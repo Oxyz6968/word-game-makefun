@@ -248,3 +248,27 @@ export function nextRound(state) {
 export function finalScore(state) {
   return state.score + state.bonus;
 }
+
+/**
+ * The getaway bonus riding on the tray right now: every tile still unspent, priced at
+ * the bonus rate. It shrinks with every letter spent, which is the stake the player is
+ * really playing for on each note — the HUD and the tray meter both show it live.
+ */
+export function getawayBonusAtStake(state) {
+  return lettersLeft(state) * GETAWAY_BONUS_PER_TILE;
+}
+
+/**
+ * The letters of `word` (each once, in the word's own order) that at least one later
+ * note could ask for: spelling this word spends letters the rest of the game may beg
+ * for, and this is the list that proves it.
+ */
+export function lettersLaterNotesNeed(state, word) {
+  const later = new Set();
+  for (let round = state.round + 1; round < NOTES.length; round += 1) {
+    for (const option of NOTES[round].options) {
+      for (const letter of option) later.add(letter);
+    }
+  }
+  return [...new Set(word)].filter((letter) => later.has(letter));
+}
